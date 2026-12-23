@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>달려라 달수</title>
-<meta name="claude:search" content="3차선 3D 무한 달리기(엔드리스 러너) 게임 시제품. 수달, 토끼, 호랑이, 개구리 중 하나를 골라 까치 도둑을 쫓아 엽전을 모으며 차선 이동, 점프, 슬라이드로 장애물을 피한다. 한옥마을, 설산, 화산섬, 밤 장터로 배경이 바뀌고 자석, 두 배, 방패, 연 아이템이 있다. 키보드와 스와이프로 조작한다.">
+<meta name="claude:search" content="3차선 3D 무한 달리기(엔드리스 러너) 게임 시제품. 수달, 토끼, 호랑이, 개구리 중 하나를 골라 까치 도둑을 쫓아 엽전을 모으며 차선 이동, 점프, 슬라이드로 장애물을 피한다. 한옥마을, 설산, 화산섬, 밤 장터로 배경이 바뀌고 1000m부터는 달과 별이 뜬 밤이 되며 자석, 두 배, 방패, 연 아이템이 있다. 키보드와 스와이프로 조작한다.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@500;700;800&display=swap">
 <style>
@@ -89,6 +89,7 @@ const C={
   jump:11.5, gravity:32, slide:.65, laneTime:.13,
   busFrom:75, hardAt:450, // 버스가 나오는 거리, 옆 차선이 가장 빽빽해지는 거리(m)
   coin:2,              // 엽전 크기 배율
+  nightFrom:1000,      // 이 거리부터 밤(m)
   zone:400,            // 첫 배경의 길이(m), 다음 배경부터 1.3배씩 길어짐
   power:{magnet:9,double:10,shield:14,kite:6}, // 아이템 지속 시간(초)
   powerEvery:190,      // 아이템 간격(m)
@@ -111,6 +112,17 @@ const hemi=new T.HemisphereLight('#ffffff','#b59a80',2),sun=new T.DirectionalLig
 sun.position.set(-9,18,9);sun.target.position.set(0,0,-10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-14,right:14,top:26,bottom:-16,near:1,far:60});sun.shadow.bias=-.002;
 scene.add(hemi,sun,sun.target);
+/* 밤하늘: 달, 별, 등불 빛 */
+const nightSky=new T.Group(),lamp=new T.PointLight('#ffc879',0,26,1.1);lamp.position.set(0,4,-4);
+const NIGHT=new T.Color('#141a3d'),DAYH=new T.Color('#ffffff'),NIGHTH=new T.Color('#8ea2ff'),DAYS=new T.Color('#fff2d8'),NIGHTS=new T.Color('#a9bdff'),skyT=new T.Color();
+const nmat=(c,o=1)=>{const m=new T.MeshBasicMaterial({color:c,fog:false,transparent:true,opacity:0,depthWrite:false});m.userData.o=o;return m};
+{const moon=new T.Mesh(new T.CircleGeometry(11,40),nmat('#fff4cf')),halo=new T.Mesh(new T.CircleGeometry(17,40),nmat('#fff4cf',.13));moon.position.set(34,74,-215);halo.position.set(34,74,-216);
+ const spots=[[-3.5,3,2.2],[3,-1,1.6],[-1,-5,1.3]].map(([x,y,q])=>{const m=new T.Mesh(new T.CircleGeometry(q,20),nmat('#ead9a4'));m.position.set(34+x,74+y,-214.5);return m});
+ const sg=[];for(let i=0;i<220;i++)sg.push((Math.random()-.5)*330,18+Math.random()*130,-218-Math.random()*8);
+ const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(sg,3));
+ const pm=new T.PointsMaterial({color:'#ffffff',size:2.4,sizeAttenuation:false,fog:false,transparent:true,opacity:0,depthWrite:false});pm.userData.o=.9;
+ nightSky.add(new T.Points(pg,pm),halo,moon,...spots);nightSky.children.forEach((m,i)=>{m.renderOrder=-10+i;m.frustumCulled=false})}
+scene.add(nightSky,lamp);
 function size(){const w=innerWidth,h=innerHeight;R.setPixelRatio(ratio);R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?72:58;cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
 
@@ -274,7 +286,7 @@ const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)],cl=(v,a,b)=>Ma
 const speedAt=d=>Math.min(C.speedMax,C.speed0+d/C.ramp);
 function reset(){
   if(g){for(const o of g.obs)scene.remove(o.m);for(const i of g.items)scene.remove(i.m)}
-  g={dist:0,gold:0,obs:[],coins:[],items:[],plan:[{d:0,lane:1}],next:24,seg:0,path:1,keep:-1,nextPw:120,pw:{},stum:-99,inv:0,sparks:[],stars:[],die:0,revived:0,zone:0,combo:0,comboT:0,hints:[]};
+  g={dist:0,gold:0,obs:[],coins:[],items:[],plan:[{d:0,lane:1}],next:24,seg:0,path:1,keep:-1,nextPw:120,pw:{},stum:-99,inv:0,sparks:[],stars:[],die:0,revived:0,zone:0,dark:false,combo:0,comboT:0,hints:[]};
   Object.assign(pl,{lane:1,from:1,x:0,y:0,vy:0,air:false,slide:0,sup:0,lean:0});
   tiles.forEach((m,i)=>{m.userData.d=(i-3)*TL;skinTile(m)});
   props.forEach((m,i)=>{m.userData.s=i%2?1:-1;m.userData.d=-55+Math.floor(i/2)*12+(i%2)*5;skinProp(m)});
@@ -467,6 +479,7 @@ function step(dt){ // 화면과 무관한 게임 규칙
     if(z<-8){scene.remove(i.m);return false}return true});
   g.obs=g.obs.filter(o=>{if(o.d+o.len-g.dist<-12){scene.remove(o.m);return false}return true});
   if(g.hints[0]&&g.dist>g.hints[0][0])toast(g.hints.shift()[1],1.6);
+  if(!g.dark&&g.dist>=C.nightFrom){g.dark=true;toast('밤이 되었다!',2)}
   const z=zoneAt(g.dist);if(z!==g.zone){g.zone=z;toast(Z[z].name,2)}
 }
 function take(k){snd('power');burst(14);toast(PW[k].n+'!');
@@ -476,7 +489,7 @@ function take(k){snd('power');burst(14);toast(PW[k].n+'!');
 }
 
 /* ───── 그리기 ───── */
-const D=new T.Object3D(),va=new T.Vector3(),vb=new T.Vector3(),ca=new T.Vector3(),cb=new T.Vector3(),sky=new T.Color('#8fd3ee');let shake=0,legs=0,fv=0;
+const D=new T.Object3D(),va=new T.Vector3(),vb=new T.Vector3(),ca=new T.Vector3(),cb=new T.Vector3(),sky=new T.Color('#8fd3ee');let shake=0,legs=0,fv=0,nf=0;
 function draw(dt,now){
   const run=st==='run',mv=run||st==='dying'&&g.die<.05,v=speedAt(g.dist);
   tiles.forEach(m=>{while(m.userData.d-g.dist<-TL*3.2){m.userData.d+=TL*12;skinTile(m)}m.position.z=-(m.userData.d-g.dist+TL/2)});
@@ -507,7 +520,13 @@ function draw(dt,now){
   const menu=st==='menu',txx=menu?(innerWidth<innerHeight?-1.5:-3.4):lx(pth);thief.position.x+=(txx-thief.position.x)*Math.min(1,dt*3);thief.position.y=(menu?2.6:4.6)+Math.sin(now*4)*.25;thief.position.z=menu?3.4:-21-Math.sin(now*.8)*3;thief.rotation.y=menu?-.35:Math.sin(now*2)*.12;
   thief.visible=!fly;const f=Math.sin(now*15)*.7;wL.rotation.z=-f;wR.rotation.z=f;
   // 하늘, 빛, 카메라
-  const z=Z[zoneAt(g.dist)],k=Math.min(1,dt*1.4);sky.lerp(z.c,k);scene.background.copy(sky);scene.fog.color.copy(sky);sun.intensity+=(z.sun-sun.intensity)*k;hemi.intensity+=(z.hemi-hemi.intensity)*k;
+  const z=Z[zoneAt(g.dist)],k=Math.min(1,dt*1.4);night=g.dist>=C.nightFrom?1:0;
+  nf+=(night-nf)*k;if(nf<.004)nf=0;
+  skyT.copy(z.c);if(night)skyT.multiplyScalar(.16).lerp(NIGHT,.75);
+  sky.lerp(skyT,k);scene.background.copy(sky);scene.fog.color.copy(sky);
+  sun.intensity+=((night?.8:z.sun)-sun.intensity)*k;hemi.intensity+=((night?1.15:z.hemi)-hemi.intensity)*k;
+  sun.color.copy(DAYS).lerp(NIGHTS,nf);hemi.color.copy(DAYH).lerp(NIGHTH,nf);lamp.intensity=nf*22;lamp.position.set(pl.x,pl.y+3.6,-3.5);
+  nightSky.visible=nf>0;for(const m of nightSky.children)m.material.opacity=nf*m.material.userData.o;
   camK+=((menu?0:1)-camK)*Math.min(1,dt*4);const e=camK*camK*(3-2*camK),up=pl.y*.55,tall=innerWidth<innerHeight;
   shake=st==='dying'&&g.die<.35?.25:0;
   va.set(tall?1:2.4,1.9,tall?-6.4:-7.8);vb.set(0,tall?.75:.45,0);ca.set(pl.x*.7,4.7+up,7.2);cb.set(pl.x*.75,1.5+up,-7);
